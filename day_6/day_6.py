@@ -5,6 +5,7 @@ class Node:
     def __init__(self, value):
         self.value = value
         self.neighbors = set()
+        self.x, self.y = None, None
 
     def __add__(self, other):
         self.neighbors.add(other)
@@ -39,6 +40,8 @@ class Graph(dict):
 
 
     def get_grid(self):
+        if hasattr(self, "__grid"):
+            return self.__grid
         corners = self.get_corner_nodes()
         if len(corners) != 4:
             raise ValueError("Graph does not have exactly 4 corner nodes.")
@@ -76,6 +79,13 @@ class Graph(dict):
                         visited.add(neighbor)
                         break
 
+        for i in range(len(grid)):
+            for j in range(len(grid[i])):
+                node = grid[i][j]
+                if node is None:
+                    raise ValueError(f"Grid is not fully populated at position ({i}, {j}).")
+                node.x, node.y = j, i
+        self.__grid = grid
         return grid
 
     def get_edge_path(self, start_node, end_node):
@@ -96,11 +106,68 @@ class Graph(dict):
 
     def get_middle_node(self):
         grid = self.get_grid()
+        #print_grid(grid)
         middle_row = len(grid) // 2
         middle_col = len(grid[0]) // 2
         return grid[middle_row][middle_col]
 
 
+    def orient_grid_correctly(self, ids, correct_positions):
+        grid = self.get_grid()
+        AB, AC, BC = solve_orientation(correct_positions)
+
+        nodes = [self.get_node(id) for id in ids]
+
+        #Rotate the grid 90 degrees
+        grid = rotate_grid_90_degrees(grid)
+        grid = rotate_grid_90_degrees(grid)
+
+        node_positions = [(node.x, node.y) for node in nodes]
+        xy_offset = (correct_positions[0][0] - node_positions[0][0], correct_positions[0][1] - node_positions[0][1])
+        grid = offset_grid(grid, xy_offset[0], xy_offset[1])
+        node_positions = [(node.x, node.y) for node in nodes]
+        cur_AB, cur_AC, cur_BC = solve_orientation(node_positions)
+
+
+
+
+
+def transpose_grid(grid):
+    for i in range(len(grid)):
+        for j in range(i + 1, len(grid[i])):
+            grid[i][j], grid[j][i] = grid[j][i], grid[i][j]
+            grid[i][j].x, grid[i][j].y = j, i
+            grid[j][i].x, grid[j][i].y = i, j
+    return grid
+
+def rotate_grid_90_degrees(grid):
+    for i in range(len(grid)):
+        for j in range(len(grid[i])):
+            grid[i][j].x, grid[i][j].y = j, len(grid) - i - 1
+    grid[:] = [[grid[len(grid) - j - 1][i] for j in range(len(grid))] for i in range(len(grid[0]))]
+    return grid
+
+def offset_grid(grid, x_offset, y_offset):
+    for i in range(len(grid)):
+        for j in range(len(grid[i])):
+            grid[i][j].x += x_offset
+            grid[i][j].y += y_offset
+    return grid
+
+def solve_orientation(vertex_positions):
+    a,b,c = vertex_positions
+    # Calculate the vectors AB and AC
+    AB = (b[0] - a[0], b[1] - a[1])
+    AC = (c[0] - a[0], c[1] - a[1])
+    BC = (c[0] - b[0], c[1] - b[1])
+
+    return AB, AC, BC
+
+
+
+def print_grid(grid):
+    for row in grid:
+        print("-".join(str(node.value) for node in row))
 
 
 
@@ -139,5 +206,17 @@ def main_1():
     middle_node = graph.get_middle_node()
     print(f"Middle node value: {int(middle_node)}")
 
+def main_2():
+    inputs = read_input("input.txt")
+    graph = make_graph(inputs)
+    ids = [1,2,3]
+    correct_positions = [(47,30), (29,59), (56,35)]
+    graph.orient_grid_correctly(ids, correct_positions)
+
+    #Get the xy position of node 2026
+    node_2026 = graph.get_node(2026)
+    print(f"Node 2026 position: ({node_2026.x}, {node_2026.y})")
+
 if __name__ == '__main__':
     main_1()
+    main_2()
